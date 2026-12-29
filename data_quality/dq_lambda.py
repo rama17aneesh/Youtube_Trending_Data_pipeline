@@ -13,7 +13,10 @@ Checks performed:
 
 Environment Variables:
     S3_BUCKET_SILVER        — Silver bucket to check
-    SNS_ALERT_TOPIC_ARN     — SNS for alerts
+    SNS_ALERT_TOPIC_ARN     — SNS for alerts (optional)
+    ATHENA_WORKGROUP        — Athena workgroup (default: primary)
+    ATHENA_OUTPUT_S3        — S3 path for Athena query results,
+                              e.g. s3://your-athena-results-bucket/dq/
 """
 
 import os
@@ -30,6 +33,8 @@ logger.setLevel(logging.INFO)
 
 sns_client = boto3.client("sns")
 SNS_TOPIC = os.environ.get("SNS_ALERT_TOPIC_ARN", "")
+ATHENA_WORKGROUP = os.environ.get("ATHENA_WORKGROUP", "primary")
+ATHENA_OUTPUT_S3 = os.environ.get("ATHENA_OUTPUT_S3", "")
 
 # ── Thresholds ───────────────────────────────────────────────────────────────
 MIN_ROW_COUNT = int(os.environ.get("DQ_MIN_ROW_COUNT", "10"))
@@ -190,6 +195,8 @@ def lambda_handler(event, context):
                 sql=query,
                 database=database,
                 ctas_approach=False,
+                workgroup=ATHENA_WORKGROUP,
+                s3_output=ATHENA_OUTPUT_S3 or None,
             )
         except Exception as e:
             logger.error(f"Could not read {table_name}: {e}")
