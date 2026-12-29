@@ -40,6 +40,8 @@ The data files are not stored in this repo. Download the dataset from Kaggle and
 │   └── architecture.png
 └── README.md
 
+```
+
 ## Tech stack
 
 Amazon S3, AWS Lambda, AWS Glue (Crawler, Data Catalog, PySpark jobs), Amazon Athena, Amazon EventBridge, AWS Step Functions, Amazon SNS, Amazon CloudWatch, AWS IAM, Amazon QuickSight, Python, PySpark, awswrangler, Parquet.
