@@ -35,10 +35,10 @@ The data files are not stored in this repo. Download the dataset from Kaggle and
 │   │   └── lambda_function.py               JSON to Parquet conversion
 │   └── youtube_api_ingestion/
 │       └── lambda_function.py               YouTube API to bronze
+├── Athena_Gold_SQL/                         Athena query screenshots
 ├── docs/
 │   └── architecture.png
 └── README.md
-```
 
 ## Tech stack
 
@@ -51,6 +51,57 @@ Amazon S3, AWS Lambda, AWS Glue (Crawler, Data Catalog, PySpark jobs), Amazon At
 - **One region casing rule.** S3 keys are case-sensitive, so regions are stored in uppercase everywhere (`region=US`, not `region=us`).
 - **Least-privilege IAM.** One role per service. Each role gets only the actions and S3 paths it needs. Bucket permissions (`ListBucket`) are kept separate from object permissions (`GetObject`, `PutObject`, `DeleteObject`).
 - **No secrets in code.** The YouTube API key is read from a Lambda environment variable.
+
+## Athena queries on the gold layer
+
+- The gold database yt8_pipeline_gold has three partitioned tables: trending_analytics, channel_analytics and category_analytics. These queries run on them in Athena.
+
+- **Trending analytics: top 10 days by total views in the US**
+sql
+
+SELECT region, trending_date_parsed, total_videos, total_views,
+       avg_views_per_video, avg_engagement_rate, unique_channels
+FROM trending_analytics
+WHERE region = 'US'
+ORDER BY total_views DESC
+LIMIT 10;
+
+Trending analytics query
+
+The query filters on the region partition, so Athena scanned only 7.60 KB and finished in 414 ms.
+
+- **Channel analytics: top 10 channels in India**
+
+**sql**
+
+SELECT channel_title, region, total_views, times_trending,
+       avg_engagement_rate, rank_in_region
+FROM channel_analytics
+WHERE region = 'IN'
+  AND rank_in_region <= 10
+ORDER BY rank_in_region;
+
+Channel analytics query
+
+Channels are ranked inside each region, so the top 10 for one region needs no sorting at query time. T-Series ranks first in India.
+
+- **Category analytics: top 20 category and region pairs by views**
+
+**sql**
+
+SELECT category_name, region,
+       SUM(video_count) AS total_videos,
+       SUM(total_views) AS total_views,
+       AVG(avg_engagement_rate) AS avg_engagement,
+       AVG(view_share_pct) AS avg_view_share
+FROM category_analytics
+GROUP BY category_name, region
+ORDER BY total_views DESC
+LIMIT 20;
+
+Category analytics query
+
+This query reads all partitions and still finished in 668 ms, scanning 123.06 KB. Entertainment in India has the most views.
 
 ## Lessons learned
 
